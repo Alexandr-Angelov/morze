@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Morse Pro v4.0</title>
+    <style>
+        :root { --primary: #2c3e50; --accent: #27ae60; --bg: #f0f2f5; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); display: flex; justify-content: center; padding: 20px; margin: 0; }
+        .container { background: white; padding: 25px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); width: 100%; max-width: 450px; }
+        
+        .label-text { font-size: 0.9rem; color: #7f8c8d; margin-bottom: 5px; display: block; font-weight: bold; }
+        .display { min-height: 60px; background: #f8f9fa; border: 2px solid #dee2e6; border-radius: 10px; margin: 10px 0; padding: 12px; word-break: break-all; font-family: 'Courier New', monospace; font-size: 1.1rem; }
+        
+        .input-field { width: 100%; padding: 15px; border-radius: 10px; border: 2px solid #dee2e6; box-sizing: border-box; font-size: 16px; margin-bottom: 10px; transition: 0.3s; }
+        .input-field:focus { border-color: var(--accent); outline: none; }
+        
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+        button { padding: 14px; border: none; border-radius: 10px; cursor: pointer; background: var(--primary); color: white; font-weight: bold; transition: 0.2s; }
+        button:hover { filter: brightness(1.1); }
+        button:active { transform: scale(0.98); }
+        
+        .btn-translate { background: var(--accent); grid-column: span 2; font-size: 1.2rem; margin-top: 15px; text-transform: uppercase; letter-spacing: 1px; }
+        .btn-orange { background: #e67e22; }
+        .btn-mode { background: #3498db; width: 100%; margin-bottom: 15px; }
+        
+        /* Модалка словаря */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 100; backdrop-filter: blur(5px); }
+        .modal-content { background: white; margin: 5% auto; padding: 25px; width: 90%; max-width: 500px; border-radius: 15px; max-height: 80vh; overflow-y: auto; }
+        .tabs { display: flex; gap: 8px; margin-bottom: 20px; overflow-x: auto; padding-bottom: 5px; }
+        .tab-btn { padding: 10px 15px; font-size: 0.8rem; background: #eee; color: #333; border-radius: 20px; white-space: nowrap; flex: none; }
+        .tab-btn.active { background: var(--primary); color: white; }
+        .dict-list { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; font-family: monospace; border-top: 1px solid #eee; padding-top: 15px; }
+        
+        .hidden { display: none; }
+        select { width: 100%; padding: 12px; margin-bottom: 15px; border-radius: 10px; border: 2px solid #dee2e6; background: white; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2 style="text-align: center; color: var(--primary); margin-top: 0;">Morse Translator</h2>
+    
+    <label class="label-text">1. ВЫБЕРИТЕ ЯЗЫК ВЫВОДА:</label>
+    <select id="lang-select">
+        <option value="ru">Русский (RU)</option>
+        <option value="ua">Українська (UA)</option>
+        <option value="en">English (EN)</option>
+    </select>
+
+    <button id="mode-btn" class="btn-mode" onclick="toggleMode()">РЕЖИМ: МОРЗЕ ➔ ТЕКСТ</button>
+
+    <div id="morse-input-zone">
+        <label class="label-text">ВВЕДИТЕ КОД (КНОПКАМИ ИЛИ ВСТАВЬТЕ):</label>
+        <textarea id="morse-input-field" class="input-field" rows="3" placeholder=".... --- -- .-.- -.-"></textarea>
+        <div class="grid">
+            <button style="font-size: 24px;" onclick="addMorseChar('.')">.</button>
+            <button style="font-size: 24px;" onclick="addMorseChar('-')">-</button>
+            <button onclick="addMorseChar(' ')">ПРОБЕЛ (БУКВА)</button>
+            <button onclick="addMorseChar(' / ')">ПРОБЕЛ (СЛОВО)</button>
+        </div>
+    </div>
+
+    <div id="text-input-zone" class="hidden">
+        <label class="label-text">ВВЕДИТЕ ТЕКСТ ДЛЯ ПЕРЕВОДА:</label>
+        <textarea id="text-input" class="input-field" rows="3" placeholder="Привет, как дела?"></textarea>
+    </div>
+
+    <button class="btn-translate" onclick="processTranslation()">Перевести</button>
+    
+    <label class="label-text" style="margin-top: 20px;">РЕЗУЛЬТАТ:</label>
+    <div id="result-view" class="display" style="background: #e7f3ff; border-color: #3498db; color: #2c3e50; font-weight: bold;"></div>
+
+    <div class="grid">
+        <button class="btn-orange" onclick="openDict()">СЛОВАРЬ 📖</button>
+        <button style="background: #e74c3c;" onclick="clearAll()">СБРОСИТЬ</button>
+    </div>
+</div>
+
+<div id="dictModal" class="modal" onclick="if(event.target == this) closeDict()">
+    <div class="modal-content">
+        <h3 style="margin-top: 0;">Справочник Морзе</h3>
+        <div class="tabs">
+            <button class="tab-btn active" id="btn-ru" onclick="showTab('ru')">РУССКИЙ</button>
+            <button class="tab-btn" id="btn-ua" onclick="showTab('ua')">УКРАЇНСЬКА</button>
+            <button class="tab-btn" id="btn-en" onclick="showTab('en')">ENGLISH</button>
+            <button class="tab-btn" id="btn-num" onclick="showTab('num')">ЦИФРЫ/ЗНАКИ</button>
+        </div>
+        <div id="dict-data" class="dict-list"></div>
+        <button onclick="closeDict()" style="width: 100%; margin-top: 25px; background: #95a5a6;">ЗАКРЫТЬ</button>
+    </div>
+</div>
+
+<script>
+    const DICTS = {
+        ru: {'А':'.-','Б':'-...','В':'.--','Г':'--.','Д':'-..','Е':'.','Ж':'...-','З':'--..','И':'..','Й':'.---','К':'-.-','Л':'.-..','М':'--','Н':'-.','О':'---','П':'.--.','Р':'.-.','С':'...','Т':'-','У':'..-','Ф':'..-.','Х':'....','Ц':'-.-.','Ч':'---.','Ш':'----','Щ':'--.-','Ъ':'--.--','Ы':'-.--','Ь':'-..-','Э':'..-..','Ю':'..--','Я':'.-.-'},
+        ua: {'А':'.-','Б':'-...','В':'.--','Г':'--.','Ґ':'--..-','Д':'-..','Е':'.','Є':'..-..','Ж':'...-','З':'--..','И':'-.--','І':'..','Ї':'---.','Й':'.---','К':'-.-','Л':'.-..','М':'--','Н':'-.','О':'---','П':'.--.','Р':'.-.','С':'...','Т':'-','У':'..-','Ф':'..-.','Х':'....','Ц':'-.-.','Ч':'---.','Ш':'----','Щ':'--.-','Ь':'-..-','Ю':'..--','Я':'.-.-'},
+        en: {'A':'.-','B':'-...','C':'-.-.','D':'-..','E':'.','F':'..-.','G':'--.','H':'....','I':'..','J':'.---','K':'-.-','L':'.-..','M':'--','N':'-.','O':'---','P':'.--.','Q':'--.-','R':'.-.','S':'...','T':'-','U':'..-','V':'...-','W':'.--','X':'-..-','Y':'-.--','Z':'--..'},
+        num: {'1':'.----','2':'..---','3':'...--','4':'....-','5':'.....','6':'-....','7':'--...','8':'---..','9':'----.','0':'-----','?':'..--..','!':'--..--','/':'-..-.','-':'-....-','.':'......',',':'.-.-.-',' ':'/'}
+    };
+
+    let isTextToMorse = false;
+
+    function toggleMode() {
+        isTextToMorse = !isTextToMorse;
+        document.getElementById('morse-input-zone').classList.toggle('hidden');
+        document.getElementById('text-input-zone').classList.toggle('hidden');
+        document.getElementById('mode-btn').innerText = isTextToMorse ? "РЕЖИМ: ТЕКСТ ➔ МОРЗЕ" : "РЕЖИМ: МОРЗЕ ➔ ТЕКСТ";
+        clearAll();
+    }
+
+    function addMorseChar(c) {
+        const field = document.getElementById('morse-input-field');
+        field.value += c;
+    }
+
+    function processTranslation() {
+        const lang = document.getElementById('lang-select').value;
+        const resultView = document.getElementById('result-view');
+        const fullDict = {...DICTS[lang], ...DICTS.num};
+        
+        if (isTextToMorse) {
+            let text = document.getElementById('text-input').value.toUpperCase();
+            let res = text.split('').map(char => {
+                if (char === ' ') return '/';
+                return fullDict[char] || '?';
+            }).join(' ');
+            resultView.innerText = res;
+        } else {
+            let inputCode = document.getElementById('morse-input-field').value.trim();
+            let reverseDict = Object.fromEntries(Object.entries(fullDict).map(([k, v]) => [v, k]));
+            
+            // Обработка: заменяем несколько пробелов на один для корректного сплита
+            let res = inputCode.split(/\s+/).map(code => {
+                if (code === '/') return ' ';
+                return reverseDict[code] || '?';
+            }).join('');
+            resultView.innerText = res;
+        }
+    }
+
+    function clearAll() {
+        document.getElementById('morse-input-field').value = "";
+        document.getElementById('text-input').value = "";
+        document.getElementById('result-view').innerText = "";
+    }
+
+    // Словарь
+    function openDict() { 
+        document.getElementById('dictModal').style.display = 'block'; 
+        showTab('ru'); 
+    }
+    function closeDict() { document.getElementById('dictModal').style.display = 'none'; }
+
+    function showTab(lang) {
+        const container = document.getElementById('dict-data');
+        container.innerHTML = "";
+        
+        // Переключение активной кнопки
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('btn-' + lang).classList.add('active');
+
+        const targetDict = DICTS[lang];
+        for (let char in targetDict) {
+            container.innerHTML += `<div><span style="color:var(--accent)">${char}</span> ${targetDict[char]}</div>`;
+        }
+    }
+</script>
+
+</body>
+</html>
